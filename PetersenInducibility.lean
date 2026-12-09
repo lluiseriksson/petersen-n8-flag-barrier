@@ -721,6 +721,105 @@ theorem dual_barrier_impossibility {m T : Nat}
   rw [hadd] at hle_c
   omega
 
+/-- Congruence PSD Preservation Lemma:
+    If M is PSD on Fin n and R : Fin m -> Fin n -> Int is any linear lifting/restriction map,
+    then R^T M R is PSD on Fin m. Used in the root-extension domination theorem to show that
+    all odd-size (k in {1,3,5}) and lower-order (2*ell - k < 8) Flag Algebra moment matrices
+    are automatically PSD whenever all 170 even-size order-8 moment matrices are PSD. -/
+theorem congruence_psd {m n : Nat}
+    (R : Fin m → Fin n → Int) (M : Fin n → Fin n → Int)
+    (hM : ∀ u : Fin n → Int, 0 ≤ sumFin (fun a => sumFin (fun b => u a * M a b * u b)))
+    (v : Fin m → Int) :
+    0 ≤ sumFin (fun i => sumFin (fun j =>
+      v i * sumFin (fun a => sumFin (fun b => R i a * M a b * R j b)) * v j)) := by
+  let u : Fin n → Int := fun a => sumFin (fun i => v i * R i a)
+  have hrew : sumFin (fun i => sumFin (fun j =>
+      v i * sumFin (fun a => sumFin (fun b => R i a * M a b * R j b)) * v j)) =
+      sumFin (fun a => sumFin (fun b => u a * M a b * u b)) := by
+    have step1 : sumFin (fun i => sumFin (fun j =>
+        v i * sumFin (fun a => sumFin (fun b => R i a * M a b * R j b)) * v j)) =
+        sumFin (fun i => sumFin (fun j => sumFin (fun a => sumFin (fun b =>
+          (v i * R i a) * M a b * (v j * R j b))))) := by
+      congr 1; funext i; congr 1; funext j
+      rw [← sumFin_mul_left (v i), ← sumFin_mul_right _ (v j)]
+      congr 1; funext a
+      rw [← sumFin_mul_left (v i), ← sumFin_mul_right _ (v j)]
+      congr 1; funext b
+      have hcomm : v i * (R i a * M a b * R j b) * v j = (v i * R i a) * M a b * (v j * R j b) := by
+        calc v i * (R i a * M a b * R j b) * v j
+            = v i * (R i a * M a b) * R j b * v j := by rw [← Int.mul_assoc (v i) (R i a * M a b) (R j b)]
+          _ = (v i * R i a * M a b) * (R j b * v j) := by rw [Int.mul_assoc, Int.mul_assoc (v i) (R i a) (M a b)]
+          _ = (v i * R i a) * M a b * (v j * R j b) := by rw [Int.mul_comm (R j b) (v j)]
+      exact hcomm
+    rw [step1]
+    have sw1 : sumFin (fun i => sumFin (fun j => sumFin (fun a => sumFin (fun b =>
+        (v i * R i a) * M a b * (v j * R j b))))) =
+        sumFin (fun i => sumFin (fun a => sumFin (fun j => sumFin (fun b =>
+          (v i * R i a) * M a b * (v j * R j b))))) := by
+      congr 1; funext i; exact sumFin_swap _
+    rw [sw1, sumFin_swap]
+    congr 1; funext a
+    have sw2 : sumFin (fun i => sumFin (fun j => sumFin (fun b =>
+        (v i * R i a) * M a b * (v j * R j b)))) =
+        sumFin (fun i => sumFin (fun b => sumFin (fun j =>
+          (v i * R i a) * M a b * (v j * R j b)))) := by
+      congr 1; funext i; exact sumFin_swap _
+    rw [sw2, sumFin_swap]
+    congr 1; funext b
+    have hfac : sumFin (fun i => sumFin (fun j => (v i * R i a) * M a b * (v j * R j b))) =
+        sumFin (fun i => ((v i * R i a) * M a b) * sumFin (fun j => v j * R j b)) := by
+      congr 1; funext i
+      exact sumFin_mul_left ((v i * R i a) * M a b) (fun j => v j * R j b)
+    rw [hfac, sumFin_mul_right, sumFin_mul_right]
+  rw [hrew]
+  exact hM u
+
+/-- Conic Combination of Congruences PSD Preservation:
+    If M_s = sum_e c_e R_e^T M_e R_e with c_e >= 0 and each M_e PSD, then M_s is PSD. -/
+theorem conic_congruence_psd {m E : Nat}
+    (n : Fin E → Nat)
+    (c : Fin E → Int)
+    (R : (e : Fin E) → Fin m → Fin (n e) → Int)
+    (M : (e : Fin E) → Fin (n e) → Fin (n e) → Int)
+    (hc : ∀ e, 0 ≤ c e)
+    (hM : ∀ (e : Fin E) (u : Fin (n e) → Int),
+      0 ≤ sumFin (fun a => sumFin (fun b => u a * M e a b * u b)))
+    (v : Fin m → Int) :
+    0 ≤ sumFin (fun i => sumFin (fun j =>
+      v i * sumFin (fun e => c e * sumFin (fun a => sumFin (fun b =>
+        R e i a * M e a b * R e j b))) * v j)) := by
+  have hrew : sumFin (fun i => sumFin (fun j =>
+      v i * sumFin (fun e => c e * sumFin (fun a => sumFin (fun b =>
+        R e i a * M e a b * R e j b))) * v j)) =
+      sumFin (fun e => c e * sumFin (fun i => sumFin (fun j =>
+        v i * sumFin (fun a => sumFin (fun b => R e i a * M e a b * R e j b)) * v j))) := by
+    have step1 : sumFin (fun i => sumFin (fun j =>
+        v i * sumFin (fun e => c e * sumFin (fun a => sumFin (fun b =>
+          R e i a * M e a b * R e j b))) * v j)) =
+        sumFin (fun i => sumFin (fun j => sumFin (fun e =>
+          c e * (v i * sumFin (fun a => sumFin (fun b => R e i a * M e a b * R e j b)) * v j)))) := by
+      congr 1; funext i; congr 1; funext j
+      rw [← sumFin_mul_left (v i), ← sumFin_mul_right _ (v j)]
+      congr 1; funext e
+      have hcomm : v i * (c e * sumFin (fun a => sumFin (fun b => R e i a * M e a b * R e j b))) * v j =
+          c e * (v i * sumFin (fun a => sumFin (fun b => R e i a * M e a b * R e j b)) * v j) := by
+        rw [Int.mul_left_comm (v i) (c e), Int.mul_assoc]
+      exact hcomm
+    rw [step1]
+    have sw1 : sumFin (fun i => sumFin (fun j => sumFin (fun e =>
+        c e * (v i * sumFin (fun a => sumFin (fun b => R e i a * M e a b * R e j b)) * v j)))) =
+        sumFin (fun i => sumFin (fun e => sumFin (fun j =>
+          c e * (v i * sumFin (fun a => sumFin (fun b => R e i a * M e a b * R e j b)) * v j)))) := by
+      congr 1; funext i; exact sumFin_swap _
+    rw [sw1, sumFin_swap]
+    congr 1; funext e
+    rw [← sumFin_mul_left]
+    congr 1; funext i
+    exact sumFin_mul_left (c e) _
+  rw [hrew]
+  apply sumFin_nonneg; intro e
+  exact Int.mul_nonneg (hc e) (congruence_psd (R e) (M e) (hM e) v)
+
 end PetersenInducibility
 
 #print axioms PetersenInducibility.petersen_f26_exact_count
@@ -731,5 +830,7 @@ end PetersenInducibility
 #print axioms PetersenInducibility.ldlt_plus_gershgorin_psd
 #print axioms PetersenInducibility.psd_trace_inner_nonneg
 #print axioms PetersenInducibility.dual_barrier_impossibility
+#print axioms PetersenInducibility.congruence_psd
+#print axioms PetersenInducibility.conic_congruence_psd
 #print axioms PetersenInducibility.flag_algebra_bound_and_slack
 #print axioms PetersenInducibility.positive_slack_exclusion
