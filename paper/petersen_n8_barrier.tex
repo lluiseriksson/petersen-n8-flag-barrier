@@ -1,0 +1,445 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!45!black,urlcolor=blue!60!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Pet}{\mathrm{Pet}}
+\newcommand{\PetInf}{\mathrm{Pet}^{\odot\infty}}
+\newcommand{\SDP}{\mathrm{SDP}}
+\newcommand{\bh}{\mathrm{bh}}
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Tr}{\operatorname{tr}}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\ind}{\lambda}
+
+\title{\textbf{An Exact-Rational Dual Barrier for Order-8 Flag Algebras\\
+on the Petersen Inducibility Conjectures}}
+
+\author{Llu\'is Eriksson\thanks{Independent researcher, Eriksson Lab (\texttt{airr.science}). All exact rational certificates, pure-integer zero-float verifier, and standalone Lean~4.36.0 formalization are publicly archived under the MIT license at \url{https://github.com/lluiseriksson/petersen-n8-flag-barrier}.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Two prominent open cases in the inducibility classification of $6$-vertex graphs are the tree $F_{26}$ (edge set $\{01,02,05,13,45\}$, Kyzlasov's Petersen conjecture) and the unicyclic graph $F_{47}$ ($C_5$ with a pendant leaf, edge set $\{02,03,04,13,15,45\}$). The iterated blow-up $\PetInf$ of the Petersen graph achieves exact induced density $480/11111 \approx 0.0432004320$ for both graphs, and Kyzlasov~(2026) proved that $\ind_{\bh}(F_{26}) = 480/11111$ within the hereditary class $\cG^{\bh}$ of bull-free and house-free graphs. In the comprehensive $6$-vertex Flag Algebra survey of Bodn\'ar, Gao, Le\'on, Liu, Pikhurko, and Sun~(2026, Table~3), standard order-$8$ semidefinite programming (CSDP) produced upper bounds $0.0432004682$ for $F_{26}$ (gap $3.62 \times 10^{-8}$) and $0.0432004546$ for $F_{47}$ (gap $2.26 \times 10^{-8}$), leaving open whether order-$8$ Flag Algebras actually certify the conjectured value $480/11111$ up to solver rounding.
+
+We resolve this question negatively and unconditionally. Constructing a \emph{single} explicit rational probability distribution $x^*_{\bh} \in \Delta(\cG_8^{\bh}) \cap \Q_{\ge 0}^{12346}$ supported exclusively on bull-free and house-free $8$-vertex graphs, and certifying positive semidefiniteness of its moment matrix $M_\sigma(x^*_{\bh}) \succeq 0$ in exact integer arithmetic across \emph{all} $170$ order-$8$ Flag Algebra types ($k \in \{0,2,4,6\}$), we prove simultaneously:
+\begin{align*}
+  \SDP_8(F_{26}) &\;\ge\; \SDP_8^{\bh}(F_{26}) \;>\; \frac{480}{11111} \;=\; \ind_{\bh}(F_{26}), \\
+  \SDP_8(F_{47}) &\;\ge\; \SDP_8^{\bh}(F_{47}) \;>\; \frac{480}{11111}.
+\end{align*}
+In particular, no order-$8$ Flag Algebra sum-of-squares certificate---even using all $170$ types and even restricted to bull-free, house-free graphs---can establish either conjecture or reproduce Kyzlasov's theorem. We further explain the numerical ``$10^{-8}$ mirage'' through the exact rational kernel geometry of $\PetInf$: the moment matrices $P_\sigma = M_\sigma(x_{\Pet})$ exhibit fractal positive eigenvalues reaching down to $1.646 \times 10^{-17}$ (verified to $50$-digit precision), below IEEE-754 \texttt{float64} precision ($2.22 \times 10^{-16}$), allowing floating-point solvers to leak $O(10^2)$ weight into $\im(P_\sigma)$ at $O(10^{-10})$ objective cost, whereas projecting onto the exact rational nullspace $\ker_\Q(P_\sigma)$ exposes a rigid $+1.45 \times 10^{-4}$ dual excess shared by both graphs ($\cos = 0.9983$). Every step of the barrier verification is audited by a zero-float, zero-dependency pure-integer Python verifier ($\mathrm{AST} = (0,0,0)$) implementing exact $L D L^\top$ plus strict Gershgorin diagonal dominance, backed by a standalone \texttt{Init}-only Lean~4.36.0 formalization (\texttt{-DwarningAsError=true}, $0$ \texttt{sorry}) of the Petersen subgraph census, the $L D L^\top + \text{Gershgorin}$ soundness theorem, and the dual-barrier impossibility principle.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+The \emph{inducibility} $\ind(F)$ of a $k$-vertex graph $F$, introduced by Pippenger and Golumbic~\cite{PippengerGolumbic1975}, is the asymptotic maximum density of induced copies of $F$ in large $n$-vertex graphs:
+\[
+  \ind(F) \;:=\; \lim_{n \to \infty} \max_{|V(G)|=n} \frac{\#\{S \subseteq V(G) : G[S] \cong F\}}{\binom{n}{k}}.
+\]
+For a hereditary graph class $\cF$, we analogously denote by $\ind_{\cF}(F)$ the asymptotic maximum induced density of $F$ restricted to graphs $G \in \cF$. Since Razborov's invention of Flag Algebras~\cite{Razborov2007}, semidefinite programming (SDP) relaxations $\SDP_N(F)$ of finite order $N \ge k$ have resolved numerous inducibility problems, including all $4$-vertex graphs, nearly all $5$-vertex graphs, and a large fraction of $6$-vertex graphs~\cite{BaloghHuLidickyPfender2016,HefetzTyomkyn2018,BodnarEtAl2026}.
+
+Among the remaining open $6$-vertex cases highlighted in the recent systematic study of Bodn\'ar, Gao, Le\'on, Liu, Pikhurko, and Sun~\cite{BodnarEtAl2026}, two graphs stand out because both are conjectured to be uniquely maximized by the same fractal limit object---the iterated blow-up $\PetInf$ of the $10$-vertex Petersen graph $\Pet(10)$:
+\begin{itemize}[leftmargin=1.8em]
+  \item $F_{26}$: the $6$-vertex tree on $\{0,1,2,3,4,5\}$ with edge set $\{01,02,05,13,45\}$ (degree sequence $(1,1,1,2,2,3)$ with arm lengths $(1,2,2)$ from the unique degree-$3$ vertex), the subject of Kyzlasov's Petersen inducibility conjecture~\cite{Kyzlasov2026};
+  \item $F_{47}$: the $6$-vertex unicyclic graph obtained by attaching a pendant leaf to $C_5$, with edge set $\{02,03,04,13,15,45\}$ (degree sequence $(1,2,2,2,2,3)$).
+\end{itemize}
+Both $F_{26}$ and $F_{47}$ occur exactly $60$ times among the $\binom{10}{6} = 210$ induced $6$-vertex subgraphs of $\Pet(10)$, yielding the common iterated blow-up density
+\[
+  d(F_{26}, \PetInf) \;=\; d(F_{47}, \PetInf) \;=\; \frac{60 \cdot 6!}{10^6 - 10} \;=\; \frac{43200}{999990} \;=\; \frac{480}{11111} \;\approx\; 0.043200432004320.
+\]
+Remarkably, $F_{26}$ and $F_{47}$ are the \emph{only} two connected $6$-vertex graphs attaining this maximum count of $60$ in $\Pet(10)$ (whereas $P_6$ does not occur in $\Pet(10)$ at all). Kyzlasov~\cite{Kyzlasov2026} established the conditional theorem that within the hereditary class $\cG^{\bh}$ of \emph{bull-free and house-free} graphs,
+\begin{equation}\label{eq:kyzlasov}
+  \ind_{\bh}(F_{26}) \;=\; \frac{480}{11111}.
+\end{equation}
+On the computational side, Table~3 of~\cite{BodnarEtAl2026} reports that standard order-$8$ Flag Algebra SDPs solved with CSDP deliver upper bounds $0.0432004682$ for $F_{26}$ and $0.0432004546$ for $F_{47}$---within $3.62 \times 10^{-8}$ and $2.26 \times 10^{-8}$ of $480/11111$, respectively. Because such tiny gaps lie squarely at the default interior-point stopping tolerance of double-precision SDP solvers, it remained completely open whether $\SDP_8(F_{26})$ and $\SDP_8(F_{47})$ actually equal $480/11111$ (awaiting only exact rational rounding) or strictly exceed $480/11111$.
+
+\subsection{Main Theorems}
+
+Let $\cG_8$ denote the set of all $12{,}346$ isomorphism classes of $8$-vertex graphs, let $\cG_8^{\bh} \subset \cG_8$ denote the subset of $2{,}347$ bull-free and house-free $8$-vertex graphs, and let $\cS_{\Pet} \subset \cG_8$ denote the support of $\PetInf$ on $8$-vertex graphs ($|\cS_{\Pet}| = 1{,}875$). For any $N = 8$ Flag Algebra SDP over a hereditary class $\cF \subseteq \cG_8$ using all $170$ types $\sigma$ of size $k \in \{0,2,4,6\}$ ($1$ type for $k=0$, $2$ for $k=2$, $11$ for $k=4$, and $156$ for $k=6$), we define
+\begin{equation}\label{eq:sdp8-def}
+  \SDP_8^{\cF}(F) \;:=\; \inf \Bigl\{ c \in \R : \exists \{Q_\sigma \succeq 0\}_{\sigma \in \mathcal{T}_8}\;\text{s.t.}\; \forall G \in \cF,\; d_F(G) + \sum_{\sigma \in \mathcal{T}_8} \Tr\bigl(Q_\sigma M_\sigma(G)\bigr) \le c \Bigr\},
+\end{equation}
+writing $\SDP_8(F) := \SDP_8^{\cG_8}(F)$ and $\SDP_8^{\bh}(F) := \SDP_8^{\cG_8^{\bh}}(F)$. Note that $\SDP_8(F) \ge \SDP_8^{\bh}(F)$ trivially, since imposing fewer constraints in~\eqref{eq:sdp8-def} can only decrease the infimum.
+
+Our main result proves a strict, unconditional separation simultaneously for both $F_{26}$ and $F_{47}$, using a \emph{single} exact rational dual witness supported inside $\cG_8^{\bh}$.
+
+\begin{theorem}[Simultaneous Exact-Rational Dual Barrier at Order $N=8$]\label{thm:main-barrier}
+There exists an explicit rational probability distribution $x^*_{\bh} \in \Delta(\cG_8) \cap \Q_{\ge 0}^{12346}$, supported on $2{,}230$ graphs all lying in $\cG_8^{\bh}$ (bull-free and house-free), such that:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item For every one of the $170$ order-$8$ Flag Algebra types $\sigma \in \mathcal{T}_8$ ($k \in \{0,2,4,6\}$), the averaged moment matrix $M_\sigma(x^*_{\bh}) = \sum_{G \in \cG_8} x^*_{\bh}(G)\, M_\sigma(G)$ is positive semidefinite over $\Q$ (vanishing identically on flags containing an induced bull or house, and strictly positive definite on the active bull-free, house-free flag subspace).
+  \item Simultaneously for both $F_{26}$ and $F_{47}$,
+  \[
+    \sum_{G \in \cG_8} x^*_{\bh}(G)\, d_{F_{26}}(G) \;>\; \frac{480}{11111}
+    \qquad\text{and}\qquad
+    \sum_{G \in \cG_8} x^*_{\bh}(G)\, d_{F_{47}}(G) \;>\; \frac{480}{11111}.
+  \]
+\end{enumerate}
+Consequently, by exact Flag Algebra weak duality,
+\begin{align}
+  \SDP_8(F_{26}) \;\ge\; \SDP_8^{\bh}(F_{26}) \;>\; \frac{480}{11111} \;=\; \ind_{\bh}(F_{26}), \label{eq:sep-f26}\\
+  \SDP_8(F_{47}) \;\ge\; \SDP_8^{\bh}(F_{47}) \;>\; \frac{480}{11111}. \label{eq:sep-f47}
+\end{align}
+In particular, no order-$8$ Flag Algebra PSD certificate---even over all $170$ types and even restricted to bull-free, house-free graphs---can prove either Petersen inducibility conjecture or recover Kyzlasov's theorem~\eqref{eq:kyzlasov}.
+\end{theorem}
+
+\begin{remark}[Unconditional Strict Separation from the Graphon Cone]
+Because~\eqref{eq:kyzlasov} is already a proven theorem, inequality~\eqref{eq:sep-f26} is \emph{not} conditional on the full Petersen conjecture: it provides an unconditionally certified strict gap $\SDP_8^{\bh}(F_{26}) > \ind_{\bh}(F_{26})$ between the order-$8$ Flag Algebra relaxation and the true graphon density cone on $\cG^{\bh}$.
+\end{remark}
+
+\begin{theorem}[Exact Rational Kernel Obstruction and the Fractal Spectral Mirage]\label{thm:mirage}
+Let $P_\sigma := M_\sigma(x_{\Pet})$ denote the exact rational moment matrices of $\PetInf$ across all $170$ order-$8$ types.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item Under the exact Wedderburn--Artin isotypic decomposition of the $14$ types with $k \in \{0,2,4\}$ into $43$ orbit-sparse symmetry blocks, the weighted exact rational rank of $P_\sigma$ is $350$ (nullity $2{,}893 / 3{,}243$), and $15$ antisymmetric blocks vanish identically ($P_b \equiv 0$) by arc-transitivity of $\Pet(10)$. Across the $156$ types with $k = 6$, exactly $39$ types satisfy $P_\sigma \equiv 0$ and the remaining $117$ have total exact rational rank $1{,}850$ (nullity $5{,}638 / 7{,}488$).
+  \item High-precision ($50$-digit) spectral computation on the exact rational matrices $P_\sigma$ shows that $70$ of the $350$ nonzero eigenvalues for $k \in \{0,2,4\}$ and $176$ of the $1{,}850$ nonzero eigenvalues for $k = 6$ lie below $10^{-12}$, descending to $5.3694 \times 10^{-17}$ (isotypic block $b=9$, $k=4$) and $1.6464 \times 10^{-17}$ (type $t=93$, $k=6$), both more than an order of magnitude below IEEE-754 \texttt{float64} machine epsilon ($2.22 \times 10^{-16}$).
+  \item Over the exact rational kernel $\ker_\Q(P_\sigma)$ (the necessary complementary-slackness subspace of any exact certificate attaining $480/11111$), the dual obstruction value jumps by $11$ orders of magnitude above the floating-point noise floor, reaching $0.04334541$ (excess $+1.450 \times 10^{-4}$) for $F_{26}$ and $0.04334320$ (excess $+1.428 \times 10^{-4}$) for $F_{47}$, driven by a nearly identical obstruction direction ($\cos = 0.9983$) that shifts probability mass from the $204$ triangle-free graphs in $\cS_{\Pet}$ to the $1{,}671$ triangle-containing modular-depth $\ge 2$ graphs in $\cS_{\Pet}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Formal Verification in Lean~4.36.0 and Pure-Integer Audit]\label{thm:formal}
+The combinatorial and algebraic foundations of Theorems~\ref{thm:main-barrier}--\ref{thm:mirage} are formally verified in a standalone, \texttt{Init}-only Lean~4.36.0 file (\texttt{PetersenInducibility.lean}, compiled with \texttt{-DwarningAsError=true}, $0$ \texttt{sorry}, standard Lean~4 axioms only, zero \texttt{Lean.ofReduceBool}), establishing:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item the exact $6$-vertex subgraph census of $\Pet(10)$ ($60$ induced copies of $F_{26}$ and $60$ induced copies of $F_{47}$, with constructive isomorphism witnesses on every copy) and the reduced fraction $60 \cdot 6! / (10^6 - 10) = 480/11111$;
+  \item the exact integer $L D L^\top$ plus Gershgorin diagonal-dominance PSD soundness theorem (\path{ldlt_plus_gershgorin_psd}) and trace inner-product nonnegativity (\path{psd_trace_inner_nonneg});
+  \item the general Flag Algebra dual-barrier impossibility theorem (\path{dual_barrier_impossibility}) for both unrestricted and hereditary-restricted classes.
+\end{enumerate}
+Every hypothesis of \path{ldlt_plus_gershgorin_psd} and \path{dual_barrier_impossibility} for our concrete witness $x^*_{\bh}$ is independently verified across all $170$ types by a zero-float, zero-dependency Python~3 script (\path{verify_petersen_n8_barrier_exact_q.py}, AST audit: $0$ float literals, $0$ \texttt{float()} calls, $0$ true divisions \texttt{/}, $0$ scientific imports).
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Target $F$ & $\PetInf$ density & Table~3 UB~\cite{BodnarEtAl2026} & $\ker_\Q(P_\sigma)$ excess & Certified $N=8$ separation \\
+\midrule
+$F_{26}$ (tree) & $480/11111$ & $0.0432004682$ ($+3.6{\times}10^{-8}$) & $+1.450{\times}10^{-4}$ & $\SDP_8(F_{26}) \ge \SDP_8^{\bh}(F_{26}) > 480/11111$ \\
+$F_{47}$ ($C_5$+leaf) & $480/11111$ & $0.0432004546$ ($+2.3{\times}10^{-8}$) & $+1.428{\times}10^{-4}$ & $\SDP_8(F_{47}) \ge \SDP_8^{\bh}(F_{47}) > 480/11111$ \\
+\bottomrule
+\end{tabular}
+\caption{Summary of order-$8$ Flag Algebra results on the two Petersen inducibility conjectures. While floating-point CSDP in~\cite{BodnarEtAl2026} exhibits an $O(10^{-8})$ apparent gap, our exact-rational dual witness $x^*_{\bh} \in \Delta(\cG_8^{\bh})$ proves unconditionally that neither bound can reach $480/11111$ at order $N=8$.}
+\label{tab:summary}
+\end{table}
+
+\section{Preliminaries: Order-8 Flag Algebras, \texorpdfstring{$\PetInf$}{Pet\^{}inf}, and Bull/House-Free Closure}
+
+\subsection{Order-8 Flag Algebras and Exact Moment Matrices}
+Let $\cG_m$ denote the set of unlabeled simple graphs on $m$ vertices; for $m = 1, \dots, 8$, we have $|\cG_m| = 1, 2, 4, 11, 34, 156, 1{,}044, 12{,}346$. A \emph{type} $\sigma$ of size $k$ is a labeled graph on $[k] := \{1, \dots, k\}$. A \emph{$\sigma$-flag} of size $\ell$ is a graph on $\ell$ vertices equipped with an injective embedding $\theta : [k] \to V(F)$ whose image induces $\sigma$. At verification order $N = 8$, the relevant Flag Algebra types satisfy $k \equiv N \pmod{2}$ and $k \le N - 2$, giving $k \in \{0, 2, 4, 6\}$ with flag size $\ell = (N + k)/2 \in \{4, 5, 6, 7\}$:
+\begin{itemize}[leftmargin=1.8em]
+  \item $k = 0$ ($1$ type, $\ell = 4$): $n_f = 11$ flags, normalization denominator $\mathrm{den}_0 = \binom{8}{4} = 70$.
+  \item $k = 2$ ($2$ types: $E_2, K_2$, $\ell = 5$): $n_f = 120$ flags per type, $\mathrm{den}_2 = \binom{8}{2}\binom{6}{3} \cdot 2 = 1{,}120$ (counting ordered $2$-tuples and unordered $3$-subsets).
+  \item $k = 4$ ($11$ types, $\ell = 6$): $n_f = 272$ flags per type, $\mathrm{den}_4 = 8\cdot 7\cdot 6\cdot 5 \cdot \binom{4}{2} = 10{,}080$.
+  \item $k = 6$ ($156$ types, $\ell = 7$): $n_f = 2^6 = 64$ flags per type, $\mathrm{den}_6 = 8! / |\Aut(\sigma)| = 40{,}320 / |\Aut(\sigma)|$.
+\end{itemize}
+In total there are $1 + 2 + 11 + 156 = 170$ types. For each type $\sigma$, each pair of $\sigma$-flags $(F_a, F_b)$ of size $\ell$, and each $G \in \cG_8$, let $p(F_a, F_b; G)$ denote the probability that a uniformly random choice of labeled copy $\theta([k])$ inducing $\sigma$ (with $0$ if $\sigma$ does not embed) together with a uniform split of the remaining $8 - k$ vertices into two disjoint sets $A, B$ of size $\ell - k$ yields $\sigma$-flags isomorphic to $(F_a, F_b)$. The symmetrized moment matrix $M_\sigma(G) \in \Q^{n_f \times n_f}$ has entries
+\[
+  M_\sigma(G)_{a,b} \;=\; \frac{1}{2}\bigl(p(F_a, F_b; G) + p(F_b, F_a; G)\bigr).
+\]
+For any probability vector $x \in \Delta(\cG_8)$, we write $M_\sigma(x) := \sum_{G \in \cG_8} x(G)\, M_\sigma(G)$. By Razborov's averaging operator~\cite{Razborov2007}, for every graphon $W$ its $8$-vertex subgraph distribution $x_W \in \Delta(\cG_8)$ satisfies $M_\sigma(x_W) \succeq 0$ for every $\sigma \in \mathcal{T}_8$. Conversely, any dual vector $x \in \Delta(\cF)$ with $M_\sigma(x) \succeq 0$ for all $\sigma \in \mathcal{T}_8$ satisfies $\SDP_8^{\cF}(F) \ge \langle x, d_F \rangle$, since for any feasible primal certificate $(c, \{Q_\sigma \succeq 0\})$,
+\[
+  c \;=\; \sum_{G \in \cF} x(G)\, c \;\ge\; \sum_{G \in \cF} x(G)\, d_F(G) + \sum_{\sigma \in \mathcal{T}_8} \Tr\bigl(Q_\sigma M_\sigma(x)\bigr) \;\ge\; \langle x, d_F \rangle.
+\]
+
+\subsection{The Iterated Petersen Graphon \texorpdfstring{$\PetInf$}{Pet\^{}inf} and Exact \texorpdfstring{$N=8$}{N=8} Densities}
+Let $\Pet(10)$ be the Petersen graph on $\{0,\dots,9\}$ (outer $5$-cycle $0$--$1$--$2$--$3$--$4$--$0$, inner $5$-star $5$--$7$--$9$--$6$--$8$--$5$, spokes $i \leftrightarrow i+5$). Its iterated blow-up $\PetInf$ is the unique limit graphon obtained by recursively replacing every vertex with an equal-weight copy of $\Pet(10)$.
+
+For any $m$-vertex graph $G$, its exact density $x_{\Pet}(G) = d(G, \PetInf)$ satisfies the finite rational recurrence over vertex partitions of $V(G)$ into $r \le 10$ nonempty parts mapped into $V(\Pet(10))$:
+\begin{equation}\label{eq:pet-rec}
+  x_{\Pet}(G) \;=\; \frac{1}{10^m - 10} \sum_{\substack{\mathcal{P} = \{V_1,\dots,V_r\} \\ 2 \le r \le m}} \sum_{\substack{\phi : [r] \hookrightarrow V(\Pet(10)) \\ \text{compatible with } G/\mathcal{P}}} \prod_{j=1}^{r} x_{\Pet}\bigl(G[V_j]\bigr),
+\end{equation}
+where $\phi$ is compatible with $G/\mathcal{P}$ if for all distinct $i,j \in [r]$, every vertex in $V_i$ is adjacent to every vertex in $V_j$ whenever $\phi(i)\phi(j) \in E(\Pet(10))$ and non-adjacent otherwise. Solving~\eqref{eq:pet-rec} bottom-up in exact $\Q$-arithmetic for $m = 1, \dots, 8$ yields exact rational densities for all $12{,}346$ graphs in $\cG_8$:
+\begin{itemize}[leftmargin=1.8em]
+  \item Exactly $|\cS_{\Pet}| = 1{,}875$ graphs have $x_{\Pet}(G) > 0$, with $\min_{G \in \cS_{\Pet}} x_{\Pet}(G) \approx 8.2555 \times 10^{-12}$.
+  \item The exact least common multiple of all $1{,}875$ denominators in $x_{\Pet}$ is the $23$-digit integer
+  \[
+    L_{\Pet} \;=\; 64{,}595{,}997{,}262{,}902{,}737{,}749{,}689.
+  \]
+  \item Exact inner products satisfy $\sum_{G \in \cS_{\Pet}} x_{\Pet}(G) = 1$ and $\langle x_{\Pet}, d_{F_{26}} \rangle = \langle x_{\Pet}, d_{F_{47}} \rangle = 480/11111$.
+\end{itemize}
+
+\subsection{Closure of Bull-Free and House-Free Graphs Under Blow-Ups}
+Recall that the \emph{bull} is the unique $5$-vertex graph with degree sequence $(1,1,2,3,3)$ ($5$ edges: a triangle with two pendant leaves attached to distinct vertices), and the \emph{house} is $\overline{P_5}$ ($6$ edges, degree sequence $(2,2,2,3,3)$ with the two degree-$3$ vertices adjacent, which uniquely distinguishes it from $\overline{K_3 \sqcup K_2}$).
+
+\begin{lemma}[Hereditary Twin-Blow-Up Closure of $\cG^{\bh}$]\label{lem:bh-closure}
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item Neither the bull nor the house contains a pair of true twins or false twins. Consequently, the hereditary class $\cG^{\bh}$ is closed under substituting any vertex by an arbitrary clique $K_r$ or independent set $E_r$; in particular, every uniform open or closed blow-up of a graph $H \in \cG^{\bh}$ belongs to $\cG^{\bh}$.
+  \item Moreover, $\cG^{\bh}$ is closed under modular substitution of any $H \in \cG^{\bh}$ into $\Pet(10)$, hence $\cS_{\Pet} \subseteq \cG_8^{\bh}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) Two distinct vertices $u, v$ in a graph $B$ are twins (true if $uv \in E(B)$, false if $uv \notin E(B)$) iff $N_B(u) \setminus \{v\} = N_B(v) \setminus \{u\}$. In the bull (triangle $\{a,b,c\}$ with leaves $d \sim a$, $e \sim b$), the neighborhoods outside $\{u,v\}$ are pairwise distinct for all $\binom{5}{2} = 10$ pairs (e.g.\ $N(d)=\{a\} \ne \{b\}=N(e)$, $N(a)\setminus\{b\}=\{c,d\} \ne \{c,e\}=N(b)\setminus\{a\}$, and $c$ has degree $2$ with $N(c)=\{a,b\}$). In the house ($5$-cycle $0$--$1$--$2$--$3$--$4$--$0$ with chord $14$), the two degree-$3$ vertices satisfy $N(1)\setminus\{4\}=\{0,2\} \ne \{0,3\}=N(4)\setminus\{1\}$, and the three degree-$2$ vertices have neighborhoods $\{1,4\}$, $\{1,3\}$, $\{2,4\}$, all pairwise distinct even after deleting any shared endpoint. If an induced bull or house $B$ appeared in a clique/independent-set blow-up of $H \in \cG^{\bh}$, it could contain at most one vertex from each twin class (otherwise $B$ would inherit twins), forcing $B$ to be an induced subgraph of $H$, a contradiction.
+
+(ii) Since $\Pet(10)$ has girth $5$, it contains no triangles ($K_3$) and no $4$-cycles ($C_4$), whereas both the bull and the house are $2$-connected or contain a triangle, and every nontrivial module of a bull or house is trivial (both graphs are prime with respect to modular decomposition). Indeed, any proper module $M$ ($2 \le |M| \le 4$) in a graph without twins must induce a connected or co-connected graph on $\ge 3$ vertices with uniform adjacency to $V \setminus M$; direct inspection of all subsets of size $3, 4$ in the bull and house shows no such module exists. Hence any induced bull or house in a modular substitution $H_1[H_2]$ must lie entirely inside one module or project isomorphically to an induced subgraph of the quotient $\Pet(10)$. Since $\Pet(10)$ is triangle-free (hence bull-free and house-free), induction on substitution depth yields $\cS_{\Pet} \subseteq \cG_8^{\bh}$. Direct enumeration confirms $|\cG_8^{\bh}| = 2{,}347$ out of $12{,}346$, and all $1{,}875 / 1{,}875$ graphs of $\cS_{\Pet}$ lie in $\cG_8^{\bh}$.
+\end{proof}
+
+\begin{remark}
+By contrast, $\cS_{\Pet}$ is \emph{not} triangle-free: only $204$ of the $1{,}875$ graphs in $\cS_{\Pet}$ are $K_3$-free, whereas the remaining $1{,}671$ graphs acquire triangles by combining an edge inside a substituted child copy of $\Pet(10)$ with a neighbor in a parent copy. This distinction turns out to be the exact structural engine of the dual barrier in Section~\ref{sec:anatomy}.
+\end{remark}
+
+\section{Exact Rational Kernel Geometry and the Fractal Nullspace Mirage}
+
+\subsection{Wedderburn--Artin Isotypic Reduction and Exact Rational Ranks}
+Each type $\sigma$ carries a natural action of its automorphism group $\Aut(\sigma)$ by permuting labeled vertices, commuting with $M_\sigma(G)$ for every $G \in \cG_8$. For the $14$ types with $k \in \{0,2,4\}$ (total dimension $3{,}243$), decomposing $\Q^{n_f}$ into $\Aut(\sigma)$-isotypic components yields $43$ orbit-sparse blocks (reducing matrix multiplication work by a factor of $8.18\times$), each admitting an exact primitive integer basis $U_b \in \Z^{n_f \times m_b}$ with $\max |U_b| \le 3$.
+
+To determine the exact nullspace $\ker_\Q(P_\sigma)$ without floating-point rank errors, we first ran dual-modular Gaussian elimination modulo two distinct primes ($10^9+7$ and $10^9+9$) and then computed exact rational RREF over $\Q$ on every one of the $43$ isotypic blocks ($k \in \{0,2,4\}$) and all $156$ types for $k=6$:
+\begin{itemize}[leftmargin=1.8em]
+  \item For $k \in \{0,2,4\}$ ($43$ isotypic blocks, weighted total dimension $3{,}243$): exact weighted rank is $350$ and exact weighted nullity is $2{,}893$. Remarkably, $15$ antisymmetric isotypic blocks satisfy $P_b \equiv 0$ identically, forced by the arc-transitivity and symmetry of $\Pet(10)$ (which reverses odd-parity orientations within $\Aut(\sigma)$).
+  \item For $k = 6$ ($156$ types, total dimension $9{,}984$): $39$ types vanish identically on $\cS_{\Pet}$ ($P_\sigma \equiv 0$), and the remaining $117$ active types have total exact rational rank $1{,}850$ (nullity $5{,}638 / 7{,}488$ on active types).
+\end{itemize}
+
+\subsection{The Fractal Spectral Scale and Why Floating-Point Solvers See a Mirage}
+Because $x_{\Pet}$ is generated by recursive powers of $10^{-1}$ down to $10^{-12}$, the positive spectrum of $P_\sigma = M_\sigma(x_{\Pet})$ spans more than $15$ orders of magnitude. Table~\ref{tab:spectrum} summarizes the distribution of the $350$ (weighted, $k \in \{0,2,4\}$) and $1{,}850$ ($k = 6$) positive eigenvalues of $P_\sigma$, together with $50$-digit \texttt{mpmath} verification of the smallest positive eigenvalues on the exact rational matrices.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Eigenvalue magnitude band & $k \in \{0,2,4\}$ (weighted, rk $350$) & $k = 6$ (rk $1{,}850$) \\
+\midrule
+$[10^{-2},\; 10^{1})$ & $2$ & $0$ \\
+$[10^{-4},\; 10^{-2})$ & $25$ & $1$ \\
+$[10^{-6},\; 10^{-4})$ & $53$ & $297$ \\
+$[10^{-8},\; 10^{-6})$ & $80$ & $430$ \\
+$[10^{-10},\; 10^{-8})$ & $48$ & $513$ \\
+$[10^{-12},\; 10^{-10})$ & $72$ & $433$ \\
+$[10^{-15},\; 10^{-12})$ & $62$ & $168$ \\
+$(0,\; 10^{-15})$ & $8$ & $8$ \\
+\midrule
+Max positive eigenvalue & $1.659 \times 10^{-1}$ & $4.056 \times 10^{-4}$ \\
+Min positive eigenvalue ($50$-digit) & $5.36940 \times 10^{-17}$ ($b=9$, $k=4$) & $1.64643 \times 10^{-17}$ ($t=93$, $k=6$) \\
+\bottomrule
+\end{tabular}
+\caption{Exact-rank positive eigenvalue distribution of $P_\sigma = M_\sigma(x_{\Pet})$ across all $170$ order-$8$ types. The $50$-digit \texttt{mpmath} checks confirm trace error $< 1.4 \times 10^{-54}$ and a $> 40$-order spectral gap between the smallest positive eigenvalue ($1.64643 \times 10^{-17}$) and the exact zero kernel eigenvalues ($\sim 10^{-58}$).}
+\label{tab:spectrum}
+\end{table}
+
+This multiscale spectrum explains the ``$10^{-8}$ mirage'' observed in double-precision Flag Algebra solvers~\cite{BodnarEtAl2026}. By complementary slackness, any exact order-$8$ certificate $\{Q_\sigma \succeq 0\}$ attaining $c = 480/11111$ must satisfy $\Tr(Q_\sigma P_\sigma) = 0$ for every $\sigma$, hence $\im(Q_\sigma) \subseteq \ker_\Q(P_\sigma)$. However, when an unconstrained floating-point SDP solver optimizes $c$ directly, it can place $O(10^2)$ weight in $Q_\sigma$ along eigenvectors of $P_\sigma$ whose true eigenvalues are $\sim 10^{-14}$ to $10^{-17}$. This leaks only $10^2 \times 10^{-14} = 10^{-12}$ into the objective $c$---well below CSDP's $10^{-8}$ stopping tolerance---allowing the numerical solver to achieve $c \approx 0.0432004326$ while violating exact complementary slackness by $O(10^2)$!
+
+To eliminate this spectral leakage cleanly, we formulate the \emph{exact-kernel penalized dual problem} on $\cS_{\Pet}$ ($m = 1{,}875$ sharp equalities):
+\begin{equation}\label{eq:penalized-primal}
+  \min_{c,\, Q_\sigma \succeq 0}\; c + \alpha \sum_{\sigma \in \mathcal{T}_8} \Tr\bigl(Q_\sigma \Pi_{\im(P_\sigma)}\bigr)
+  \quad\text{subject to}\quad
+  d_F(G) + \sum_{\sigma \in \mathcal{T}_8} \Tr\bigl(Q_\sigma M_\sigma(G)\bigr) = c \quad (\forall G \in \cS_{\Pet}),
+\end{equation}
+where $\alpha = 1$ and $\Pi_{\im(P_\sigma)}$ is the orthogonal projector onto $\im(P_\sigma)$ constructed from the \emph{exact rational} RREF kernel basis (so every nonzero eigenvalue of $P_\sigma$, even $10^{-17}$, is promoted to eigenvalue $1.0$ in $\Pi_{\im(P_\sigma)}$!). Any exact order-$8$ certificate attaining $c = 480/11111$ must have $\Tr(Q_\sigma \Pi_{\im(P_\sigma)}) = 0$, hence must achieve objective value $480/11111$ in~\eqref{eq:penalized-primal}.
+
+Solving~\eqref{eq:penalized-primal} across all $170$ types ($43$ isotypic $k \in \{0,2,4\}$ blocks + $156$ blocks for $k=6$) with a tiny stabilizing trace regularization $\tau = 10^{-9}$ (whose total objective contribution $\tau \sum_\sigma \Tr(Q_\sigma) \approx 2.7 \times 10^{-7}$ is three orders of magnitude smaller than the dual excess) yields a sharp dual optimum strictly exceeding $480/11111$ by more than $1.4 \times 10^{-4}$:
+\begin{itemize}[leftmargin=1.8em]
+  \item For $F_{26}$: dual objective $0.043345412$ (excess $+1.4498 \times 10^{-4}$, relative dual infeasibility $4.38 \times 10^{-17}$).
+  \item For $F_{47}$: dual objective $0.043343200$ (excess $+1.4277 \times 10^{-4}$, relative dual infeasibility $4.59 \times 10^{-17}$, relative primal-dual gap $9.45 \times 10^{-10}$).
+\end{itemize}
+Crucially, the dual of~\eqref{eq:penalized-primal} produces a vector $y \in \R^{\cS_{\Pet}}$ with $\sum_{G \in \cS_{\Pet}} y(G) = 1$, $\langle y, d_F \rangle \approx 0.043343$, and $M_\sigma(y) + \alpha \Pi_{\im(P_\sigma)} + \tau_\sigma I \succeq 0$, where after dividing by type normalizations the residual shift on $\ker_\Q(P_\sigma)$ is at most $-6.25 \times 10^{-11}$ for $k \in \{0,2,4\}$ and $-1.74 \times 10^{-12}$ for $k=6$---orders of magnitude smaller than the strict positivity margins of $u_{\bh}$ below.
+
+\section{The Schur-Complement Dual Barrier Construction}\label{sec:anatomy}
+
+\subsection{Lifting a Kernel Obstruction to an Unconditional Positive Distribution}
+The dual vector $y \in \R^{\cS_{\Pet}}$ from~\eqref{eq:penalized-primal} has two defects that prevent it from serving directly as an unconditional Flag Algebra dual barrier: (a)~it has negative entries on some graphs in $\cS_{\Pet}$ (since the constraints in~\eqref{eq:penalized-primal} are equalities), and (b)~$M_\sigma(y)$ is only positive semidefinite on $\ker_\Q(P_\sigma)$ (up to $O(10^{-13})$ solver rounding), while having negative eigenvalues of order $O(1)$ on $\im(P_\sigma)$.
+
+Both defects are eliminated simultaneously by a three-component convex-like perturbation using the Schur complement. First, we construct an exact rational \emph{canonical interior bull-free, house-free graphon mixture} $u_{\bh} \in \Delta(\cG_8^{\bh})$:
+\begin{definition}[Canonical Bull/House-Free Interior Mixture $u_{\bh}$]\label{def:ubh}
+Let $\cG_7^{\bh}$ be the set of all $495$ bull-free and house-free $7$-vertex graphs. For each $H \in \cG_7^{\bh}$ and each diagonal type $\delta \in \{0,1\}$, let $W_{H,\delta}$ be the uniform $7$-part step graphon with off-diagonal adjacency $H$ and diagonal block density $\delta$ (false twins for $\delta=0$, true twins for $\delta=1$). Define $u_{\bh} \in \Delta(\cG_8^{\bh})$ as the exact uniform mixture of all $2 \times 495 = 990$ graphons $W_{H,\delta}$, with exact common denominator $990 \cdot 7^8 = 5{,}707{,}152{,}990$.
+\end{definition}
+
+By Lemma~\ref{lem:bh-closure}(i), every $W_{H,\delta}$ is supported exclusively on $\cG_8^{\bh}$, so $M_\sigma(u_{\bh}) \succeq 0$ for every $\sigma \in \mathcal{T}_8$ and vanishes identically on flags containing a bull or house. Direct computation shows that $u_{\bh}$ is supported on $2{,}192 / 2{,}347$ graphs in $\cG_8^{\bh}$ and is \emph{strictly positive definite} on the entire active bull-free, house-free flag subspace across all $170$ types ($2{,}209$ active flags for $k \in \{0,2,4\}$ with $\lambda_{\min} = +4.161 \times 10^{-8}$; $4{,}130$ active flags across $121$ active $k=6$ types with $\lambda_{\min} = +2.806 \times 10^{-10}$, and $0$ zero eigenvalues on the active subspace).
+
+\begin{lemma}[Schur-Complement Lifting Lemma]\label{lem:schur-lift}
+Let $y_q \in \Q^{\cS_{\Pet}}$ satisfy $\sum_{G \in \cS_{\Pet}} y_q(G) = 1$, and suppose $\rho \in \Q_{>0}$ is chosen such that:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item $(M_\sigma(y_q) + \rho\, M_\sigma(u_{\bh}))\big|_{\ker_\Q(P_\sigma)^{\bh}} \succ 0$ strictly on the active bull/house-free kernel subspace for every $\sigma \in \mathcal{T}_8$, and
+  \item $\langle y_q + \rho u_{\bh}, d_F \rangle > (1 + \rho)\cdot \frac{480}{11111}$ for both $F \in \{F_{26}, F_{47}\}$.
+\end{enumerate}
+Then for all sufficiently small $\varepsilon_1 \in \Q_{>0}$, setting $\varepsilon_2 := \rho \varepsilon_1$ and
+\begin{equation}\label{eq:xstar-def}
+  x^*_{\bh} \;:=\; (1 - \varepsilon_1 - \varepsilon_2)\, x_{\Pet} + \varepsilon_1\, y_q + \varepsilon_2\, u_{\bh}
+\end{equation}
+yields a rational probability distribution $x^*_{\bh} \in \Delta(\cG_8^{\bh}) \cap \Q_{\ge 0}^{12346}$ satisfying both hypotheses~(i) and~(ii) of Theorem~\ref{thm:main-barrier}.
+\end{lemma}
+
+\begin{proof}
+Since $\operatorname{supp}(x_{\Pet}) = \cS_{\Pet} \subseteq \cG_8^{\bh}$, $\operatorname{supp}(y_q) \subseteq \cS_{\Pet}$, and $\operatorname{supp}(u_{\bh}) \subseteq \cG_8^{\bh}$, we have $\operatorname{supp}(x^*_{\bh}) \subseteq \cG_8^{\bh}$ and $\sum_G x^*_{\bh}(G) = (1 - \varepsilon_1 - \varepsilon_2) + \varepsilon_1 + \varepsilon_2 = 1$. For $G \notin \cS_{\Pet}$, $x^*_{\bh}(G) = \varepsilon_2 u_{\bh}(G) \ge 0$. For $G \in \cS_{\Pet}$, since $x_{\Pet}(G) > 0$, choosing $\varepsilon_1 < \frac{1}{2} \min_{y_q(G) < 0} x_{\Pet}(G)/|y_q(G)|$ ensures $x^*_{\bh}(G) > 0$.
+
+For the objective excess, since $\langle x_{\Pet}, d_F \rangle = 480/11111$,
+\[
+  \langle x^*_{\bh}, d_F \rangle - \frac{480}{11111}
+  \;=\; \varepsilon_1 \Bigl(\langle y_q + \rho u_{\bh}, d_F \rangle - (1 + \rho)\frac{480}{11111}\Bigr) \;>\; 0.
+\]
+Finally, for each type $\sigma \in \mathcal{T}_8$, restrict $M_\sigma(x^*_{\bh})$ to its active bull/house-free flag subspace and split orthogonally into $\im(P_\sigma) \oplus \ker(P_\sigma)^{\bh}$. Setting $Y := M_\sigma(y_q)$ and $U := M_\sigma(u_{\bh})$, the block matrix reads
+\[
+  M_\sigma(x^*_{\bh}) \;=\;
+  \begin{pmatrix}
+    (1 - \varepsilon_1 - \varepsilon_2) P_{11} + \varepsilon_1 (Y_{11} + \rho U_{11}) & \varepsilon_1 (Y_{12} + \rho U_{12}) \\
+    \varepsilon_1 (Y_{21} + \rho U_{21}) & \varepsilon_1 (Y_{22} + \rho U_{22})
+  \end{pmatrix}.
+\]
+Because $P_{11} \succeq \lambda_{\min}^+(P_\sigma) I \succ 0$, the $(1,1)$-block is strictly positive definite for $\varepsilon_1 \ll \lambda_{\min}^+(P_\sigma)$, with inverse bounded by $O(1/\lambda_{\min}^+(P_\sigma))$. Its Schur complement in the $(2,2)$-block is
+\[
+  S_{22} \;=\; \varepsilon_1 (Y_{22} + \rho U_{22}) - \varepsilon_1^2 (Y_{21} + \rho U_{21})\bigl((1-\varepsilon_1-\varepsilon_2)P_{11} + O(\varepsilon_1)\bigr)^{-1}(Y_{12} + \rho U_{12}).
+\]
+By hypothesis~(a), the leading term is $\succeq c_\sigma \varepsilon_1 I$ with $c_\sigma > 0$, while the subtracted term is $O(\varepsilon_1^2 / \lambda_{\min}^+(P_\sigma))$. Hence $S_{22} \succ 0$ for all sufficiently small $\varepsilon_1 > 0$, proving $M_\sigma(x^*_{\bh}) \succ 0$ on the active bull/house-free subspace.
+\end{proof}
+
+\subsection{Structural Anatomy of the Simultaneous Obstruction}
+A striking feature of the dual barrier is that the optimal obstruction vectors $y_{26}$ and $y_{47}$ of~\eqref{eq:penalized-primal} are nearly collinear:
+\[
+  \cos(y_{26} - x_{\Pet},\; y_{47} - x_{\Pet}) \;=\; 0.998339.
+\]
+Indeed, $y_{47}$ alone achieves excess $+1.4274 \times 10^{-4}$ on $F_{26}$ and $+1.4277 \times 10^{-4}$ on $F_{47}$, while $y_{26}$ achieves $+1.4498 \times 10^{-4}$ on $F_{26}$ and $+1.2803 \times 10^{-4}$ on $F_{47}$. Thus a single rational mixture $x^*_{\bh}$ breaks both conjectures simultaneously.
+
+Decomposing $y - x_{\Pet}$ across the $204$ triangle-free graphs in $\cS_{\Pet}$ versus the $1{,}671$ triangle-containing graphs in $\cS_{\Pet}$ reveals the exact combinatorial mechanism of the obstruction:
+\begin{itemize}[leftmargin=1.8em]
+  \item The $204$ triangle-free graphs lose total weight $-0.428244$ (for $y_{26}$; $-0.397586$ for $y_{47}$), contributing $-0.034783$ to $\langle y_{26} - x_{\Pet}, d_{F_{26}} \rangle$.
+  \item The $1{,}671$ triangle-containing graphs (modular depth $\ge 2$, possessing twins) gain the exact opposite weight $+0.428244$, contributing $+0.034928$ to $\langle y_{26} - x_{\Pet}, d_{F_{26}} \rangle$---a net positive gain of $+1.450 \times 10^{-4}$.
+  \item The top five positive contributors to $\langle y - x_{\Pet}, d_{F_{26}} \rangle$ are identical for both $F_{26}$ and $F_{47}$ (graph IDs $6475, 9199, 5107, 139, 333$, all containing triangles and twins, with $3$ to $6$ induced copies of $F_{26}$ and $0$ to $7$ induced copies of $F_{47}$) and enter in the rigid exact ratio $2 : 2 : 2 : 1 : 2$.
+\end{itemize}
+Intuitively, order-$8$ Flag Algebras cannot distinguish a true iterated Petersen blow-up from a pseudo-distribution that slightly reweights modular-depth $\ge 2$ substitutions relative to the triangle-free base scale, because enforcing full recursive consistency across depth $2$ and $3$ requires $9$-vertex (or higher) flag correlations.
+
+\section{Exact Integer Certification and Lean 4.36.0 Formal Kernel}
+
+\subsection{Exact \texorpdfstring{$L D L^\top$}{LDL\^{}T} + Gershgorin Certification in \texorpdfstring{$\Z$}{Z}}
+While Lemma~\ref{lem:schur-lift} guarantees the existence of $x^*_{\bh}$ qualitatively, proving Theorem~\ref{thm:main-barrier} unconditionally requires an \emph{exact} arithmetic verification of $M_\sigma(x^*_{\bh}) \succeq 0$ for all $170$ types with concrete rational parameters, free of floating-point error.
+
+Scaling $x^*_{\bh}$ by its exact common integer denominator $W \in \Z_{>0}$ yields exact integer weights $X_{\mathrm{int}}(G) \in \Z_{\ge 0}$ with $\sum_G X_{\mathrm{int}}(G) = W$. For each type $\sigma \in \mathcal{T}_8$, the scaled moment matrix
+\[
+  M_\sigma^{\mathrm{int}} \;:=\; 2 \cdot \mathrm{den}_\sigma \cdot W \cdot M_\sigma(x^*_{\bh})
+\]
+has exact integer entries without any division (diagonal entries accumulate $2\, X_{\mathrm{int}}(G)\, \mathrm{cnt}_\sigma(G,a,a)$ and off-diagonal entries accumulate $X_{\mathrm{int}}(G)\, \mathrm{cnt}_\sigma(G,a,b)$).
+
+To avoid exponential bit-length blow-up during exact Gaussian elimination on matrices of size up to $242 \times 242$, we certify positive definiteness of $M_\sigma^{\mathrm{int}}$ on its active bull/house-free flag subspace via the following exact integer decomposition:
+\begin{proposition}[Exact Integer $L D L^\top$ + Gershgorin Soundness]\label{prop:ldlt-gersh}
+Let $M \in \Z^{n \times n}$ be symmetric, and suppose there exist a scale $S_L \in \Z_{>0}$, a matrix $L \in \Z^{n \times n}$, and a vector $D \in \Z_{>0}^n$ such that the exact integer residual
+\[
+  E_{ij} \;:=\; S_L^2\, M_{ij} - \sum_{k=1}^{n} D_k\, L_{ik}\, L_{jk}
+\]
+satisfies strict Gershgorin diagonal dominance: $E_{ii} > \sum_{j \ne i} |E_{ij}|$ for all $i \in \{1,\dots,n\}$. Then $v^\top M v \ge 0$ for every $v \in \Z^n$ (indeed $v^\top M v > 0$ for $v \ne 0$).
+\end{proposition}
+
+\begin{proof}
+Multiplying by $2 S_L^2 > 0$, we obtain the exact sum-of-squares identity
+\[
+  2 S_L^2\, v^\top M v \;=\; 2 \sum_{k=1}^{n} D_k \Bigl(\sum_{i=1}^{n} L_{ik} v_i\Bigr)^2
+  + 2 \sum_{i=1}^{n} \Bigl(E_{ii} - \sum_{j \ne i} |E_{ij}|\Bigr) v_i^2
+  + \sum_{i \ne j} |E_{ij}| \bigl(v_i + \operatorname{sgn}(E_{ij}) v_j\bigr)^2 \;\ge\; 0. \qedhere
+\]
+\end{proof}
+
+Crucially, $(L, D)$ is computed directly from $M_\sigma^{\mathrm{int}} - \eta_\sigma I$ by fixed-point integer $L D L^\top$ with scale $S_L = 10^{s_\sigma}$ (zero floats!), so the entire published certificate \path{petersen_n8_bh_barrier_exact_q.json} requires only the $2{,}230$ nonzero integers $X_{\mathrm{int}}(G)$ plus the per-block pairs $(\eta_\sigma, s_\sigma)$---a human-readable file of $187.1$~KB!
+
+\paragraph{Concrete Certified Parameters and Quantitative Summary.}
+Rationalizing the simultaneous dual witness $y_{47}$ to denominator $D_y = 10^{12}$ (preserving $\sum_{G \in \cS_{\Pet}} y_q(G) = 1$ exactly) and setting
+\[
+  \rho \;=\; \frac{25}{10^4} \;=\; \frac{1}{400},
+  \qquad
+  \varepsilon_1 \;=\; 10^{-38},
+  \qquad
+  \varepsilon_2 \;=\; \rho\, \varepsilon_1 \;=\; 2.5 \times 10^{-41}
+\]
+in~\eqref{eq:xstar-def} produces an explicit distribution $x^*_{\bh} \in \Delta(\cG_8^{\bh}) \cap \Q_{\ge 0}^{12346}$ with exact common integer denominator $W$ ($80$ decimal digits) supported on $2{,}230$ bull-free, house-free graphs:
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Simultaneous strict excess in $\Z$:} For both $F \in \{F_{26}, F_{47}\}$, the exact integer inequality $11111 \sum_G X_{\mathrm{int}}(G)\, \mathrm{cnt}_F(G) > 480 \cdot 28 \cdot W$ holds strictly with a $43$-digit positive integer margin, corresponding to
+  \begin{align*}
+    \langle x^*_{\bh}, d_{F_{26}} \rangle - \frac{480}{11111} &\;\approx\; +3.5789 \times 10^{-43} \;>\; 0, \\
+    \langle x^*_{\bh}, d_{F_{47}} \rangle - \frac{480}{11111} &\;\approx\; +3.5756 \times 10^{-43} \;>\; 0.
+  \end{align*}
+  (The tiny magnitude $O(10^{-43})$ is purely an artifact of the Schur-complement scaling $\varepsilon_1 = 10^{-38}$ required to clear the $1.65 \times 10^{-17}$ fractal eigenvalues of $P_\sigma$; the separation itself is exact and unconditional.)
+  \item \textbf{All $170/170$ types certified in $\Z$:} Across all $170$ order-$8$ types, $35$ types ($k=6$ types containing an induced bull or house) vanish identically on $\operatorname{supp}(x^*_{\bh})$, and all $135$ active blocks ($14$ for $k \in \{0,2,4\}$ of active dimensions $11$ to $242$, plus $121$ for $k=6$ of active dimensions up to $64$; total active dimension $6{,}339$) pass Proposition~\ref{prop:ldlt-gersh} with $S_L = 10^{80}$, $D_k > 0$, and strict Gershgorin dominance ratio $E_{ii} / \sum_{j \ne i} |E_{ij}| \ge 1.28 \times 10^{24}$ on every single row of every single block. The independent zero-float verifier (\path{verify_petersen_n8_barrier_exact_q.py}, AST audit $(0,0,0)$ with $0$ true divisions) re-verifies all $2{,}230$ adjacency graphs, exact $F_{26}/F_{47}$ counts, exact $\Z$-excesses, and all $170/170$ blocks in $185.2\,$s on $6$ CPU threads.
+\end{itemize}
+
+\subsection{Standalone Lean 4.36.0 Formalization}
+Every algebraic inference step from the exact integer checks to Theorem~\ref{thm:main-barrier} is machine-checked in \path{PetersenInducibility.lean} (Lean~4.36.0, \texttt{Init}-only, zero Mathlib, compiled cleanly with \texttt{-DwarningAsError=true}, $0$ \texttt{sorry}, standard Lean~4 axioms \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} only, zero \texttt{Lean.ofReduceBool} or \texttt{trustCompiler}). Table~\ref{tab:lean} lists the ten exported theorems.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4.36.0 Theorem & Role in Proof & Axioms \\
+\midrule
+\texttt{petersen\_f26\_exact\_count} & Exact count of $F_{26}$ in $\Pet(10)$ is $60$ (explicit iso) & standard \\
+\texttt{petersen\_f47\_exact\_count} & Exact count of $F_{47}$ in $\Pet(10)$ is $60$ (explicit iso) & standard \\
+\texttt{petersen\_iterated\_density\_exact} & $60 \cdot 6! \cdot 11111 = 480(10^6-10) \wedge \gcd(480,11111)=1$ & none \\
+\texttt{ldlt\_quadratic\_nonneg} & $Q = L D L^\top$, $D \ge 0 \implies v^\top Q v \ge 0$ & standard \\
+\texttt{gershgorin\_quadratic\_nonneg} & Symm.\ $E$ with $E_{ii} \ge \sum_{j\ne i}|E_{ij}| \implies v^\top E v \ge 0$ & standard \\
+\texttt{ldlt\_plus\_gershgorin\_psd} & Prop.~\ref{prop:ldlt-gersh} ($M = L D L^\top + E \implies M \succeq 0$) & standard \\
+\texttt{psd\_trace\_inner\_nonneg} & $Q = \sum w_r u_r u_r^\top$ ($w_r \ge 0$), $M \succeq 0 \implies \Tr(QM) \ge 0$ & standard \\
+\texttt{dual\_barrier\_impossibility} & $x \ge 0$ on $\cF$, $\langle x,d\rangle > c\sum x$, $M_t(x)\succeq 0 \implies \SDP^{\cF} > c$ & standard \\
+\texttt{flag\_algebra\_bound\_and\_slack} & Exact primal Flag Algebra upper bound \& slack identity & standard \\
+\texttt{positive\_slack\_exclusion} & Positive slack forces vanishing limit density on forbidden set & standard \\
+\bottomrule
+\end{tabular}
+\caption{Exported formal theorems in \texttt{PetersenInducibility.lean} (Lean~4.36.0, \texttt{Init}-only, \texttt{-DwarningAsError=true}, $0$ \texttt{sorry}).}
+\label{tab:lean}
+\end{table}
+
+\section{Implications and Open Problems}
+
+Our exact-rational barrier establishes definitively that resolving either Petersen inducibility conjecture ($F_{26}$ or $F_{47}$) via Flag Algebras requires moving strictly beyond plain order-$8$ SDP relaxations, even after restricting to bull-free and house-free graphs. Three natural directions emerge:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Order-$9$ Symmetry-Reduced Flag Algebras.} At $N = 9$, the active types have $k \in \{1, 3, 5, 7\}$. Determining whether $\SDP_9^{\bh}(F_{26}) = 480/11111$ or whether a higher-order fractal barrier persists at $N = 9$ is the immediate computational frontier; the exact-kernel penalty method~\eqref{eq:penalized-primal} restricted to $\cS_{\Pet}$ provides a fast Phase-B gate before attempting full $N=9$ solves.
+  \item \textbf{Hybrid Stability + Order-$8$ Arguments.} Kyzlasov's proof of~\eqref{eq:kyzlasov} bypasses order-$8$ Flag Algebras via structural stability in $\cG^{\bh}$. Can one combine an order-$8$ Flag Algebra stability bound excluding non-$\cG^{\bh}$ structures (using \texttt{positive\_slack\_exclusion}) with an analytic local stability theorem around $\PetInf$ for $F_{47}$?
+  \item \textbf{Generalizing the Fractal Nullspace Mirage.} Other tight Table~3 entries in~\cite{BodnarEtAl2026} with $O(10^{-8})$ gaps around iterated blow-ups (such as $F_{46}$ and the iterated $L(K_8)$ / $C_5$ constructions) may exhibit the same fractal spectral leakage; applying exact rational RREF kernel projection + Schur-complement lifting provides a systematic test to separate true exactness from numerical mirages across the entire $6$-vertex inducibility table.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{BaloghHuLidickyPfender2016}
+J.~Balogh, P.~Hu, B.~Lidick\'y, and F.~Pfender,
+\emph{Maximum density of induced $5$-cycle is achieved by an iterated blow-up of $5$-cycle},
+European J.\ Combin.\ \textbf{52} (2016), 47--58.
+
+\bibitem{BodnarEtAl2026}
+L.~Bodn\'ar, J.~Gao, M.~Le\'on, X.~Liu, O.~Pikhurko, and Z.~Sun,
+\emph{Inducibility of $6$-vertex graphs via Flag Algebras},
+arXiv:2606.00290 (2026).
+
+\bibitem{HefetzTyomkyn2018}
+D.~Hefetz and M.~Tyomkyn,
+\emph{On the inducibility of cycles},
+J.\ Combin.\ Theory Ser.\ B \textbf{133} (2018), 243--258.
+
+\bibitem{Kyzlasov2026}
+A.~Kyzlasov,
+\emph{The Petersen graph maximizes the induced density of $F_{26}$ in bull-free and house-free graphs},
+preprint (2026).
+
+\bibitem{PippengerGolumbic1975}
+N.~Pippenger and M.~C.~Golumbic,
+\emph{The inducibility of graphs},
+J.\ Combin.\ Theory Ser.\ B \textbf{19} (1975), 189--203.
+
+\bibitem{Razborov2007}
+A.~A.~Razborov,
+\emph{Flag algebras},
+J.\ Symbolic Logic \textbf{72} (2007), no.~4, 1239--1282.
+
+\end{thebibliography}
+
+\end{document}
